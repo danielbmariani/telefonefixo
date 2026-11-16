@@ -242,6 +242,18 @@ def pvalues_relogio(fuso='America/Sao_Paulo'):
     return {'P64': 'customize', 'P246': posix_tz(fuso), 'P143': '0', 'P122': '1', 'P102': '2'}
 
 
+def pvalues_visor():
+    """Luz do visor (GRP260x, template 1.0.7.74, "Preferences/Display Control"). De fabrica o visor fica aceso
+    o tempo todo em casa (GRP2602W, 16/11/2026): o brilho em repouso e 1 (de 0 a 8) e uma chamada perdida
+    mantem a luz acesa. Num telefone de crianca, no quarto, a luz incomoda a noite.
+      P334   Backlight Brightness, Active: 8 (em uso, luz cheia)
+      P335   Backlight Brightness, Idle: 0 (em repouso, apagada)
+      P8356  Active Backlight Timeout, minutos ate considerar repouso: 1
+      P351   Enable Missed Call Backlight: 2 = nao acende a luz, so pisca o LED de aviso
+    A provar no aparelho do Daniel (reconfigurar na pagina do telefone) antes de dar por certo."""
+    return {'P334': '8', 'P335': '0', 'P8356': '1', 'P351': '2'}
+
+
 def pvalues_travas(senha_admin, modelo='grp'):
     """Travas para telefone de crianca. Referencia oficial: bancada/referencia-pvalues/
     grp260x_config_1.0.7.74.txt (secao Security Settings) e ht80x_v2_config_1.0.15.3.txt.
@@ -301,7 +313,8 @@ def pvalues_fabrica(modelo='grp'):
         pv['P6767'] = '2'
     else:
         pv.update({'P212': '2', 'P238': '0', 'P145': '1', 'P196': '123', 'P1357': '0', 'P22373': '0', 'P8469': '0',
-                   'P64': 'auto', 'P143': '1'})
+                   'P64': 'auto', 'P143': '1',
+                   'P334': '8', 'P335': '1', 'P8356': '1', 'P351': '0'})   # luz do visor de fabrica
         pv.update(pvalues_teclas([], 'grp'))
     return pv
 

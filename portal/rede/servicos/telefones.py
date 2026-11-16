@@ -259,6 +259,7 @@ def gerar_xml(conn, telefone, cfg):
     pv.update(grandstream_xml.pvalues_teclas(amigos_para_teclas(conn, crianca), modelo_xml))
     if modelo_xml != 'ht':
         pv.update(grandstream_xml.pvalues_relogio(svc_cri.fuso_da_crianca(conn, crianca) or cfg.TIMEZONE))
+        pv.update(grandstream_xml.pvalues_visor())
     return grandstream_xml.gerar_xml(telefone['mac'], pv, versao=telefone['xml_versao'])
 
 

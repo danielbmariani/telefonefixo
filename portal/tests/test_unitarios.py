@@ -132,3 +132,10 @@ def test_pvalues_relogio_sem_horario_de_verao():
     assert gx.posix_tz('America/Santiago').startswith('STD+4DST+3,')   # abreviatura numerica ('-04') vira STD/DST
     fab = gx.pvalues_fabrica('grp')
     assert fab['P64'] == 'auto' and 'P64' not in gx.pvalues_fabrica('ht')
+
+
+def test_pvalues_visor_apaga_em_repouso_e_fabrica_desfaz():
+    v = gx.pvalues_visor()
+    assert v == {'P334': '8', 'P335': '0', 'P8356': '1', 'P351': '2'}
+    fab = gx.pvalues_fabrica('grp')
+    assert fab['P335'] == '1' and fab['P351'] == '0' and 'P335' not in gx.pvalues_fabrica('ht')
