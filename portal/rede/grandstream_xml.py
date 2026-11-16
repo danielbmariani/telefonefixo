@@ -250,7 +250,8 @@ def pvalues_visor():
       P335   Backlight Brightness, Idle: 0 (em repouso, apagada)
       P8356  Active Backlight Timeout, minutos ate considerar repouso: 1
       P351   Enable Missed Call Backlight: 2 = nao acende a luz, so pisca o LED de aviso
-    A provar no aparelho do Daniel (reconfigurar na pagina do telefone) antes de dar por certo."""
+    Provado em 16/11/2026: o GRP2602W buscou o XML novo na checagem periodica (12:16, dez minutos depois do
+    deploy, sem reconfigurar nem religar) e a luz apagou. O aparelho aplica o XML mesmo sem mudar a versao."""
     return {'P334': '8', 'P335': '0', 'P8356': '1', 'P351': '2'}
 
 
