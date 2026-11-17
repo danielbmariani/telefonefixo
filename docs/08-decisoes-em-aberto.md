@@ -142,9 +142,11 @@ fase 1. Para cada uma há uma recomendação; basta confirmar ou mudar.
    Adolescentes podem usar, mas o ECA Digital trata adolescentes diferente.
    Recomendação: não perguntar idade exata; perguntar faixa só para
    estatística da ONG, opcional.
-8. **Migração da rede atual.** Opcional. Recomendação: migrar depois do
-   piloto, se a rede aberta estiver estável, e desligar a antiga para não
-   manter duas.
+8. **Migração da rede atual.** Decidido em 17/11/2026 (doc 21): integrar sem tocar nos aparelhos. Os
+   ramais de 3 dígitos viram IDs legados (`0XX`, os únicos curtos da rede); contas, senhas, amizades e
+   horários entram por `flask importar-legado`; o VPS antigo fica ligado só como encaminhador da porta
+   SIP, porque o IP gravado nos aparelhos é efêmero na Oracle. Celular dos pais por Groundwire e grupo
+   pelo `0` + ramal morrem (ninguém usa). Aparelhos antigos ficam em TCP sem cifra até serem trocados.
 
 **Domínio (feito em 27/10/2026).** `telefonefixo.org`, registrado pelo Daniel na Cloudflare (US$ 11,20/ano,
 renovação automática, dados do titular ocultos), DNS na própria Cloudflare sem proxy. Site em

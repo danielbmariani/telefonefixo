@@ -50,7 +50,7 @@ def atualizar_teclas(conn, crianca_id):
     """Amizade mudou: reenvia so as teclas de discagem rapida ao telefone da crianca, pelo GDMS
     (aplica na hora, sem reboot; o cfg completo e rebuscado no recheck diario). Sem telefone: nada."""
     tel = svc_tel.atual_da_crianca(conn, crianca_id)
-    if not tel or tel['estado'] not in ESTADOS_REENVIO:
+    if not tel or tel['estado'] not in ESTADOS_REENVIO or svc_tel.e_legado(tel):
         return False
     conn.execute(update(db.gdms_fila).where(and_(db.gdms_fila.c.telefone_id == tel['id'], db.gdms_fila.c.estado == 'pendente',
                                                  db.gdms_fila.c.etapa == 'teclas')).values(estado='cancelada', atualizado_em=agora()))
@@ -63,7 +63,7 @@ def atualizar_linha(conn, crianca_id):
     """Cifragem mudou: manda ao aparelho, pelo GDMS, so os parametros da linha que nao tem segredo (endereco
     da central, transporte, SRTP). Aplica na hora, como as teclas. Sem telefone no GDMS: nada."""
     tel = svc_tel.atual_da_crianca(conn, crianca_id)
-    if not tel or tel['estado'] not in ESTADOS_REENVIO:
+    if not tel or tel['estado'] not in ESTADOS_REENVIO or svc_tel.e_legado(tel):
         return False
     conn.execute(update(db.gdms_fila).where(and_(db.gdms_fila.c.telefone_id == tel['id'], db.gdms_fila.c.estado == 'pendente',
                                                  db.gdms_fila.c.etapa == 'linha')).values(estado='cancelada', atualizado_em=agora()))
@@ -76,7 +76,7 @@ def atualizar_relogio(conn, crianca_id):
     """Fuso da casa mudou: manda ao aparelho, pelo GDMS, so o fuso do relogio (P64/P246/P143), como as teclas.
     Sem GDMS, o aparelho pega na conferencia diaria do XML ou ao ser religado."""
     tel = svc_tel.atual_da_crianca(conn, crianca_id)
-    if not tel or tel['estado'] not in ESTADOS_REENVIO:
+    if not tel or tel['estado'] not in ESTADOS_REENVIO or svc_tel.e_legado(tel):
         return False
     conn.execute(update(db.gdms_fila).where(and_(db.gdms_fila.c.telefone_id == tel['id'], db.gdms_fila.c.estado == 'pendente',
                                                  db.gdms_fila.c.etapa == 'relogio')).values(estado='cancelada', atualizado_em=agora()))
@@ -159,7 +159,7 @@ def processar(conn, cfg, http=None, ref=None, cliente=None):
         tel = svc_tel.por_id(conn, item['telefone_id'])
         if item['etapa'] in ('teclas', 'linha', 'relogio'):
             linha = item['etapa'] == 'linha'
-            if not tel or tel['estado'] not in ESTADOS_REENVIO or cfg.GDMS_MODO != 'real' or tel['modelo'] == 'ht':
+            if not tel or tel['estado'] not in ESTADOS_REENVIO or cfg.GDMS_MODO != 'real' or tel['modelo'] in ('ht', svc_tel.MODELO_LEGADO):
                 conn.execute(update(db.gdms_fila).where(db.gdms_fila.c.id == item['id'])
                              .values(estado='cancelada', atualizado_em=ref, ultima_msg='sem telefone no GDMS'))
                 continue

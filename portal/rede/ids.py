@@ -9,12 +9,16 @@ Plano de numeracao (doc 03):
     9[2-7]XXXXX    celular 1 da familia da crianca
     8[2-7]XXXXX    celular 2 da familia da crianca
     8 a 13 digitos telefone da lista da familia (doc 20): numero local, DDD + numero, com 0 ou 55 na frente
+    0XX            ID legado: ramal de 3 digitos da rede antiga (telefone-fixo.duckdns.org), importado pelo
+                   comando `flask importar-legado` (doc 21). Nunca e sorteado; so existe por importacao.
+                   9/8 + 0XX e o celular da familia dessa crianca, como 9/8 + ID de 6 digitos.
 """
 
 import re
 import secrets
 
 ID_RE = re.compile(r'^[2-7]\d{5}$')
+ID_LEGADO_RE = re.compile(r'^0\d{2}$')
 NICK_RE = re.compile(r'^[a-z][a-z0-9_]{2,19}$')
 PRIMEIRO_DIGITO = '234567'
 ESPACO_IDS = 6 * 100_000  # 600.000
@@ -34,9 +38,21 @@ def gerar_id(existe):
     raise RuntimeError('espaco de IDs esgotado')
 
 
+def e_id(digitos):
+    """E um ID de crianca desta rede: 6 digitos sorteados ou 3 digitos legados (0XX)."""
+    d = digitos or ''
+    return bool(ID_RE.match(d) or ID_LEGADO_RE.match(d))
+
+
+def e_legado(id_):
+    return bool(ID_LEGADO_RE.match(id_ or ''))
+
+
 def formatar_id(id_):
-    """'345678' -> '34 56 78' (para cartao e tela)."""
-    if not ID_RE.match(id_):
+    """'345678' -> '34 56 78' (para cartao e tela). ID legado fica como e: '045'."""
+    if ID_LEGADO_RE.match(id_ or ''):
+        return id_
+    if not ID_RE.match(id_ or ''):
         raise ValueError(f'ID invalido: {id_!r}')
     return f'{id_[0:2]} {id_[2:4]} {id_[4:6]}'
 
@@ -64,11 +80,11 @@ def classificar_discado(digitos):
     d = (digitos or '').strip()
     if re.match(r'^1\d{2}$', d):
         return ('servico', d)
-    if ID_RE.match(d):
+    if ID_RE.match(d) or ID_LEGADO_RE.match(d):
         return ('crianca', d)
     if re.match(r'^0[1-9]$', d):
         return ('grupo', d[1])
-    if len(d) == 7 and ID_RE.match(d[1:]) and d[0] in '98':
+    if len(d) in (4, 7) and d[0] in '98' and e_id(d[1:]):
         return ('familia1' if d[0] == '9' else 'familia2', d[1:])
     # Telefones da familia (doc 20): numero do DDD da casa (8 digitos fixo, 9 celular) ou DDD + numero
     # (10 ou 11), com 0 ou 55 na frente por tolerancia. Tamanhos diferentes de tudo o que esta acima.
@@ -82,7 +98,7 @@ def classificar_discado(digitos):
 
 def ramal_familia(id_, slot):
     """ID da crianca -> ramal SIP do celular da familia (slot 1 ou 2)."""
-    if not ID_RE.match(id_):
+    if not e_id(id_):
         raise ValueError(f'ID invalido: {id_!r}')
     if slot not in (1, 2):
         raise ValueError('slot deve ser 1 ou 2')

@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select, func, text
 
-from .. import db
+from .. import db, ids
 from ..tempo import agora, em_sp, TZ_SP
 from . import telefones as svc_tel
 
@@ -34,9 +34,10 @@ FAIXAS_DURACAO = ((60, 'até 1 min'), (180, '1 a 3 min'), (600, '3 a 10 min'), (
 
 
 def _tipo(caller, callee):
-    if len(caller) == 6 and len(callee) == 6:
+    # IDs de 6 digitos ou legados de 3 (doc 21); 9/8 + ID e o celular da familia
+    if ids.e_id(caller) and ids.e_id(callee):
         return 'crianca_crianca'
-    if len(callee) == 7 and callee[0] in '98':
+    if callee[:1] in ('9', '8') and ids.e_id(callee[1:]):
         return 'crianca_celular'
     if caller.isdigit() and len(caller) in (10, 11):
         return 'celular_crianca'
@@ -163,7 +164,7 @@ def serie(conn, gran='mes', n=None, ref=None):
             if t != 'crianca_crianca':   # minutos com celular por tronco; antigas sem tronco contam como Nvoip
                 linhas[i]['troncos']['vono' if r['tronco'] == 'vono' else 'nvoip'] += math.ceil(r['duration_seconds'] / 60)
             for ext in (r['caller_ext'], r['callee_ext']):
-                if len(ext) == 6:
+                if ids.e_id(ext):
                     ativos[i].add(ext)
             horas[quando.hour] += 1
             dias_semana[quando.weekday()] += 1

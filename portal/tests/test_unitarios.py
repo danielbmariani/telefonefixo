@@ -23,6 +23,12 @@ def test_ids():
     assert ids.classificar_discado('9345678') == ('familia1', '345678')
     assert ids.classificar_discado('100') == ('servico', '100')
     assert ids.classificar_discado('045678')[0] == 'invalido'
+    # ID legado (doc 21): 3 digitos comecando com 0, nunca sorteado; 9/8 na frente e o celular da familia
+    assert ids.e_id('045') and ids.e_legado('045') and not ids.e_legado('345678') and not ids.e_id('67')
+    assert ids.classificar_discado('045') == ('crianca', '045')
+    assert ids.classificar_discado('9045') == ('familia1', '045') and ids.classificar_discado('8011') == ('familia2', '011')
+    assert ids.classificar_discado('0045') == ('invalido', None) and ids.classificar_discado('167') == ('servico', '167')
+    assert ids.formatar_id('045') == '045' and ids.ramal_familia('045', 1) == '9045'
     # telefones da lista (doc 20): local, DDD + numero, com 0 ou 55 na frente
     assert ids.classificar_discado('34567890') == ('externo_local', '34567890')
     assert ids.classificar_discado('987654321') == ('externo_local', '987654321')

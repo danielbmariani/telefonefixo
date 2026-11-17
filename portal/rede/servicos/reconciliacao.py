@@ -13,9 +13,9 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, insert, and_, func
 
-from .. import db, auditoria
+from .. import db, auditoria, ids
 from ..tempo import agora, utc
-from . import criancas as svc_cri
+from . import criancas as svc_cri, telefones as svc_tel
 
 
 def _caso(conn, tipo, descricao, detalhes, telefone_id=None, crianca_id=None, gravidade='media'):
@@ -41,18 +41,21 @@ def executar(conn, cfg, gdms_macs=None, ref=None):
             r['ramais_sem_linhas'] += 1
             _caso(conn, 'ramal_inconsistente', f'Criança {c["id_rede"]} ativa sem as 3 linhas ps_*', {'id_rede': c['id_rede']},
                   crianca_id=c['id'], gravidade='alta')
-        elif cfg.SIP_CIFRAGEM == 'exigida' and svc_cri.cifragem(conn, c['id_rede']) != 'exigida':
+        elif cfg.SIP_CIFRAGEM == 'exigida' and svc_cri.cifragem(conn, c['id_rede']) != 'exigida' \
+                and not svc_tel.e_legado(svc_tel.atual_da_crianca(conn, c['id'])):
             # o site promete ligacao cifrada: linha fora do modo exigido vira caso para o operador
             r['linhas_sem_cifra'] += 1
             _caso(conn, 'linha_sem_cifra', f'Criança {c["id_rede"]} com a linha fora do modo cifrado (flask sip-cifragem)',
                   {'id_rede': c['id_rede']}, crianca_id=c['id'], gravidade='alta')
     for (idr,) in conn.execute(select(db.ps_endpoints.c.id)).all():
-        if idr not in ids_ativos and idr.isdigit() and len(idr) == 6:
+        if idr not in ids_ativos and ids.e_id(idr):
             r['linhas_sem_crianca'] += 1
             _caso(conn, 'ramal_orfao', f'ps_endpoints tem {idr} sem criança ativa', {'id_rede': idr}, gravidade='alta')
 
     # 2. Tokens: exatamente um ativo por telefone nao desativado; nenhum ativo em desativado
     for tel in conn.execute(select(db.telefones)).mappings().all():
+        if svc_tel.e_legado(tel):
+            continue   # sem token, sem GDMS, sem config: nada a conferir alem do ramal (item 1)
         n = conn.execute(select(func.count()).select_from(db.prov_tokens).where(and_(
             db.prov_tokens.c.telefone_id == tel['id'], db.prov_tokens.c.ativo == True))).scalar()  # noqa: E712
         esperado = 0 if tel['estado'] == 'desativado' else 1

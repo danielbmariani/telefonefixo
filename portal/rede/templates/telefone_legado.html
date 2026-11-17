@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Telefone de {{ crianca.apelido }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-1">
+  <h1 class="h3 mb-0">Telefone conectado</h1>
+  <a class="btn btn-outline-secondary btn-sm" target="_blank" href="{{ url_for('familia.cartao', crianca_id=crianca.id) }}"><i class="bi bi-printer"></i> Imprimir cartão</a>
+</div>
+<p class="text-muted mb-3">É o mesmo telefone da rede antiga, sem mudar nada nele. O número de {{ crianca.apelido }} continua <span class="mono">{{ crianca.id_rede }}</span>: os amigos discam <span class="mono">{{ crianca.id_rede }}#</span>, e {{ crianca.apelido }} disca o número do amigo e <span class="mono">#</span>, como sempre.</p>
+
+<div class="card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
+    <h2 class="h5 mb-0">Como está</h2>
+    <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="remover">
+      <button class="btn btn-outline-danger btn-sm" onclick="return confirm('Remover este telefone? Ele para de ligar e de receber. Depois dá para cadastrar um telefone novo no lugar.')">Remover telefone</button></form>
+  </div>
+  <ul class="mb-0">
+    <li>Último contato com a central: {% if tel.ultimo_sip_em %}{{ tel.ultimo_sip_em|datahora }}{% else %}nenhum ainda desde a mudança de central{% endif %}.</li>
+    <li>Aparelho: {{ tel.ultimo_sip_ua or 'o mesmo de antes' }}.</li>
+    <li>{% if tel.estado == 'ativo' %}Já fez ligação nesta central.{% else %}Nenhuma ligação nesta central ainda. A primeira confirma que está tudo certo.{% endif %}</li>
+  </ul>
+</div></div>
+<p class="small text-muted mb-0">Para trocar por um telefone novo (GRP2601 ou GRP2602W), remova este aqui e cadastre o outro na página que aparece em seguida.</p>
+</div></div>
+{% endblock %}

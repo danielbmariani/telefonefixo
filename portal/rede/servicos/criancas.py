@@ -121,6 +121,9 @@ CIFRAGENS = {
     'nenhuma': {'transport': 'transport-tcp', 'media_encryption': 'no', 'media_encryption_optimistic': 'no'},
     'transicao': {'transport': None, 'media_encryption': 'sdes', 'media_encryption_optimistic': 'yes'},
     'exigida': {'transport': None, 'media_encryption': 'sdes', 'media_encryption_optimistic': 'no'},
+    # aparelho da rede antiga (doc 21): TCP ou UDP, como foi gravado nele; sem transporte fixo, porque um dos
+    # GXP1610 antigos registra por UDP e os outros por TCP. cifragem() le como 'nenhuma'. Nao e opcao do operador.
+    'legado': {'transport': None, 'media_encryption': 'no', 'media_encryption_optimistic': 'no'},
 }
 
 

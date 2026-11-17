@@ -176,7 +176,9 @@ def _registrar_comandos(app):
         from .servicos import criancas, telefones
         with app.engine.begin() as conn:
             if alvo == 'todas':
-                lista = [c for c in conn.execute(_db.criancas.select().where(_db.criancas.c.ativa.is_(True))).mappings()]
+                # linhas da rede antiga ficam de fora: o aparelho nao recebe configuracao (doc 21)
+                lista = [c for c in conn.execute(_db.criancas.select().where(_db.criancas.c.ativa.is_(True))).mappings()
+                         if not telefones.e_legado(telefones.atual_da_crianca(conn, c['id']))]
             else:
                 c = criancas.por_id_rede(conn, alvo)
                 if not c or not c['ativa']:
@@ -184,6 +186,32 @@ def _registrar_comandos(app):
                 lista = [c]
             avisados = sum(1 for c in lista if telefones.aplicar_cifragem(conn, c, modo, 'operador', 'cli'))
         click.echo(f'{len(lista)} linha(s) em modo {modo}; {avisados} aparelho(s) na fila do GDMS')
+
+    @app.cli.command('importar-legado')
+    @click.argument('banco_sqlite', type=click.Path(exists=True, dir_okay=False))
+    @click.argument('pjsip_wizard', type=click.Path(exists=True, dir_okay=False))
+    @click.option('--simular', is_flag=True, help='mostra o que faria e desfaz tudo')
+    @click.option('--dias', default=None, type=int, help='dias de histórico de ligações (padrão: RETENCAO_CHAMADAS_DIAS)')
+    def importar_legado_cmd(banco_sqlite, pjsip_wizard, simular, dias):
+        """Importa a rede antiga (doc 21): contas, criancas com os ramais de 3 digitos, amizades, horarios e ligacoes.
+        BANCO_SQLITE e o telefone.db do portal antigo; PJSIP_WIZARD e o pjsip_wizard.conf do Asterisk antigo (senhas SIP)."""
+        from .servicos import legado
+        with open(pjsip_wizard, encoding='utf-8', errors='replace') as f:
+            senhas = legado.ler_senhas_wizard(f.read())
+        conn = app.engine.connect()
+        trans = conn.begin()
+        try:
+            rel = legado.importar(conn, app.cfg, banco_sqlite, senhas, dias_historico=dias, simular=simular)
+            if simular:
+                trans.rollback()
+            else:
+                trans.commit()
+        except Exception:
+            trans.rollback()
+            raise
+        finally:
+            conn.close()
+        click.echo(legado.resumo(rel, simular))
 
     @app.cli.command('jobs-rapidos')
     def jobs_rapidos_cmd():

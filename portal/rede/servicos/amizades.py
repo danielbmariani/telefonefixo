@@ -33,7 +33,7 @@ def limpar_mensagem(texto):
 def pedir(conn, crianca, id_rede_destino, familia_id, cfg, mailer=None, mensagem=None, sem_limites=False):
     mensagem = limpar_mensagem(mensagem)
     id_dest = ''.join(ch for ch in (id_rede_destino or '') if ch.isdigit())
-    if not ids.ID_RE.match(id_dest):
+    if not ids.e_id(id_dest):
         raise ErroUsuario('ID inválido. São 6 números, por exemplo 34 56 78.')
     if id_dest == crianca['id_rede']:
         raise ErroUsuario('Esse é o ID da própria criança.')

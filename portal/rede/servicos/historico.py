@@ -2,7 +2,7 @@
 
 from sqlalchemy import select, or_, func, and_, text
 
-from .. import db
+from .. import db, ids as ids_mod
 
 
 def listar(conn, id_rede, pagina=1, por_pagina=100):
@@ -43,7 +43,7 @@ def nomes(conn, ids_rede, familia_id=None):
     for i in ids:
         if i in res or not i:
             continue
-        if len(i) == 7 and i[0] in '98' and i[1:].isdigit():
+        if len(i) in (4, 7) and i[0] in '98' and ids_mod.e_id(i[1:]):
             res[i] = 'Celular 1 da família' if i[0] == '9' else 'Celular 2 da família'
         elif i.isdigit() and len(i) in (10, 11):
             from .familia_telefones import formatar, apelido_do_numero

@@ -174,9 +174,13 @@ def telefone(crianca_id):
                 svc_tel.reconfigurar(conn(), tel, 'familia', g.familia['id'], motivo=request.form.get('motivo') or 'familia_pediu')
                 flash('Nova configuração gerada. O telefone vai aplicar na próxima checagem ou ao ser religado.', 'success')
             elif acao == 'remover' and tel:
+                legado = svc_tel.e_legado(tel)
                 svc_tel.desativar(conn(), tel['id'], 'familia', g.familia['id'], motivo='familia_removeu', cfg=_cfg())
-                _processar_fila_agora()   # manda a configuracao de fabrica ja, sem esperar o minuto do timer
-                flash('Telefone removido. Não desligue o telefone: acompanhe abaixo até aparecer "pronto".', 'warning')
+                if legado:   # nada a zerar: o aparelho da rede antiga so deixa de ter linha na central
+                    flash('Telefone removido. Agora dá para cadastrar um telefone novo.', 'warning')
+                else:
+                    _processar_fila_agora()   # manda a configuracao de fabrica ja, sem esperar o minuto do timer
+                    flash('Telefone removido. Não desligue o telefone: acompanhe abaixo até aparecer "pronto".', 'warning')
             elif acao == 'reativar':
                 antigo = request.form.get('telefone_id', type=int)
                 t = svc_tel.por_id(conn(), antigo) if antigo else None
@@ -188,10 +192,13 @@ def telefone(crianca_id):
         except ErroUsuario as e:
             flash(str(e), 'danger')
         return redirect(url_for('familia.telefone', crianca_id=c['id']))
+    if svc_tel.e_legado(tel):
+        # aparelho da rede antiga (doc 21): nao tem etapas, GDMS nem configuracao; so remover
+        return render_template('telefone_legado.html', crianca=c, tel=tel, active_tab='telefone')
     st = svc_tel.status(conn(), tel, _cfg()) if tel else None
-    # anteriores: so os que ninguem mais usa (um aparelho entregue a outra familia some daqui)
+    # anteriores: so os que ninguem mais usa (um aparelho entregue a outra familia some daqui); o da rede antiga nao volta
     desativados = [t for t in svc_tel.listar_da_crianca(conn(), c['id'], incluir_desativados=True)
-                   if t['estado'] == 'desativado' and not svc_tel.por_mac_ativo(conn(), t['mac'])]
+                   if t['estado'] == 'desativado' and not svc_tel.e_legado(t) and not svc_tel.por_mac_ativo(conn(), t['mac'])]
     zer = svc_tel.zeramento(conn(), desativados[0]) if (not tel and desativados) else None
     if zer and zer['fase'] != 'andamento' and zer['minutos'] > 30:
         zer = None   # terminou ha tempo: volta a pagina normal

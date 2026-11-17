@@ -18,7 +18,7 @@ import calendar
 
 from sqlalchemy import select, insert, text, func, and_
 
-from .. import db, auditoria
+from .. import ids, db, auditoria
 from ..tempo import agora, em_sp
 
 SEGUNDOS_MINIMOS = 60   # abaixo disso, nem comeca a ligacao
@@ -27,7 +27,7 @@ SEGUNDOS_MINIMOS = 60   # abaixo disso, nem comeca a ligacao
 def _saida(row):
     """Ligacao da crianca para fora: 9/8+ID (celular de casa) ou numero de 10/11 digitos (telefone da lista, doc 20)."""
     c = row['callee_ext'] or ''
-    if len(c) == 7 and c[0] in '98':
+    if c[:1] in ('9', '8') and ids.e_id(c[1:]):   # 9/8 + ID de 6 digitos ou legado (doc 21)
         return True
     return c.isdigit() and len(c) in (10, 11) and not _entrada(row)
 

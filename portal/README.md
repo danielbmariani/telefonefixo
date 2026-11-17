@@ -22,10 +22,12 @@ flask run
 - `REDE_GDMS_MODO=simulado` não chama a Grandstream: marca o telefone como cadastrado e
   pronto, para testar o resto do fluxo com um softphone. `real` usa a API (credenciais em
   `deploy/portal.env.exemplo`). `desligado` deixa o telefone parado em `dados_informados`.
+- Rede antiga (doc 21): `flask importar-legado telefone.db pjsip_wizard.conf --simular` importa contas, crianças
+  com os ramais de 3 dígitos (`0XX`), amizades, horários e ligações; `deploy/rede-antiga.sh` faz a virada.
 - Jobs que em produção rodam por timer: `flask gdms-fila`, `flask jobs-rapidos` (1 min),
   `flask reconciliar`, `flask exportar-auditoria` (diário).
 
-Testes (82, sem rede, SQLite temporário):
+Testes (182, sem rede, SQLite temporário):
 
 ```bash
 python3 -m pytest -q
@@ -51,6 +53,7 @@ rede/
     telefones.py     E3 MAC/serial, token, E7 entrega do XML, reconfigurar, trocar, desativar, reativar, status
     gdms_fila.py     E4/E5: fila com retentativas, interpretação de retCode, tarefa manual de RPS
     amizades.py      pedidos por ID, aceite/recusa/bloqueio silencioso, permitido() para o AGI
+    legado.py        importa a rede antiga (doc 21): IDs 0XX, telefone modelo 'legado', ramal em TCP sem cifra
     horarios.py, historico.py
     chamadas.py      decidir() — a lógica do AGI check_call, testável
     sip.py           E8: ps_contacts -> registrado/ativo; timeouts; vínculo expirado; alertas

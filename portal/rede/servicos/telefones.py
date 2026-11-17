@@ -22,6 +22,11 @@ SERIAL_RE = re.compile(r'^[A-Z0-9]{8,32}$')
 # muda so o passo "ligar" (sem cabo de rede, com o passo a passo do Wi-Fi no menu do aparelho).
 MODELOS_FAMILIA = {'grp': 'GRP2601 (cabo de rede)', 'grpw': 'GRP2602W (Wi-Fi)'}
 ESTADOS_REMOVIDO = ('desativado', 'cancelado')   # fora da rede: nao liga nem recebe
+# Aparelho da rede antiga (HT802V2 ou GXP1610, doc 21): entrou por `flask importar-legado`, nao pela familia.
+# Sem MAC, sem serial, sem GDMS, sem XML e sem senha admin: o aparelho guarda o que foi gravado em 2026 (IP antigo,
+# ramal de 3 digitos, senha SIP, TCP) e so a central o conhece. Reconfigurar, cifrar ou reenviar algo a ele nao
+# existe; a familia pode remove-lo e cadastrar um GRP no lugar.
+MODELO_LEGADO = 'legado'
 
 def por_id(conn, telefone_id):
     return conn.execute(select(db.telefones).where(db.telefones.c.id == telefone_id)).mappings().first()
@@ -39,7 +44,13 @@ def atual_da_crianca(conn, crianca_id):
     return lst[0] if lst else None
 
 
+def e_legado(telefone):
+    return bool(telefone) and telefone['modelo'] == MODELO_LEGADO
+
+
 def por_mac_ativo(conn, mac):
+    if not mac:   # telefone legado nao tem MAC: vazio nunca casa com outro vazio
+        return None
     return conn.execute(select(db.telefones).where(and_(db.telefones.c.mac == mac,
                                                        db.telefones.c.estado != 'desativado'))).mappings().first()
 
@@ -210,6 +221,26 @@ def informar(conn, crianca, mac, serial, ip, cfg, modelo=None, loja=None, famili
     return por_id(conn, tid)
 
 
+def criar_legado(conn, crianca, origem, ator_tipo='operador', ator_id=None, informado_em=None):
+    """Telefone da rede antiga para uma crianca importada (doc 21). Nasce em 'registrado': o aparelho ja
+    funcionava; o observador SIP o promove a 'ativo' na primeira ligacao feita nesta central, que e a prova de
+    que a virada deu certo para esse aparelho. `origem` vai para a observacao ('Rede antiga: ramal 0XX')."""
+    anterior = atual_da_crianca(conn, crianca['id'])
+    if anterior:
+        raise ErroUsuario('Esta criança já tem telefone.')
+    ts = agora()
+    r = conn.execute(insert(db.telefones).values(
+        crianca_id=crianca['id'], mac='', serial='', modelo=MODELO_LEGADO, estado='registrado', admin_senha='',
+        xml_versao=1, informado_em=informado_em or ts, registrado_em=ts, observacao=origem))
+    tid = r.inserted_primary_key[0]
+    aid = auditoria.registrar(conn, 'telefone_importado_legado', ator_tipo, ator_id, 'telefone', tid,
+                              detalhes={'crianca_id': crianca['id'], 'id_rede': crianca['id_rede'], 'origem': origem})
+    conn.execute(db.device_state_history.insert().values(ts=ts, telefone_id=tid, de=None, para='registrado',
+                                                         evento='importado_legado', ator_tipo=ator_tipo,
+                                                         ator_id=None if ator_id is None else str(ator_id), audit_id=aid))
+    return por_id(conn, tid)
+
+
 def corrigir_dados(conn, telefone, mac, serial, ip, cfg, familia_id):
     """Familia corrige MAC/serial apos erro_dados ou conflito. Gera nova entrada na fila."""
     from . import gdms_fila
@@ -268,8 +299,10 @@ def aplicar_cifragem(conn, crianca, modo, ator_tipo='sistema', ator_id=None):
     (versao nova da configuracao + envio imediato dos parametros da linha pelo GDMS; sem GDMS, o aparelho
     pega na conferencia diaria ou ao ser religado). Retorna True se havia telefone para avisar."""
     from . import gdms_fila
-    svc_cri.definir_cifragem(conn, crianca, modo, ator_tipo, ator_id)
     tel = atual_da_crianca(conn, crianca['id'])
+    if e_legado(tel):
+        raise ErroUsuario('Telefone da rede antiga: a linha fica em TCP, sem cifra, até o aparelho ser trocado.')
+    svc_cri.definir_cifragem(conn, crianca, modo, ator_tipo, ator_id)
     if not tel:
         return False
     conn.execute(update(db.telefones).where(db.telefones.c.id == tel['id']).values(xml_versao=(tel['xml_versao'] or 1) + 1))
@@ -404,6 +437,8 @@ def _abrir_caso(conn, tipo, gravidade, telefone, descricao, detalhes=None, unico
 
 def reconfigurar(conn, telefone, ator_tipo, ator_id, motivo):
     """Senha SIP nova + XML versao+1. O telefone pega na proxima checagem."""
+    if e_legado(telefone):
+        raise ErroUsuario('Telefone da rede antiga não recebe configuração: a senha gravada nele é a única que vale.')
     svc_cri.rotacionar_senha_sip(conn, telefone['crianca_id'], ator_tipo, ator_id, motivo)
     conn.execute(update(db.telefones).where(db.telefones.c.id == telefone['id'])
                  .values(xml_versao=telefone['xml_versao'] + 1, admin_senha=seguranca.senha_admin_aparelho()))
@@ -428,6 +463,8 @@ def reativar(conn, telefone, ator_tipo, ator_id, cfg):
     from . import gdms_fila
     if telefone['estado'] != 'desativado':
         raise ErroUsuario('Só é possível reativar um telefone desativado.')
+    if e_legado(telefone):
+        raise ErroUsuario('Telefone da rede antiga não volta: cadastre um telefone novo.')
     if por_mac_ativo(conn, telefone['mac']):
         raise ErroUsuario('Este MAC já está em uso por outro telefone.')
     estados.transicionar(conn, telefone['id'], 'reativar', ator_tipo, ator_id)
@@ -455,6 +492,10 @@ def status(conn, telefone, cfg):
     from ..tempo import minutos_desde, texto_sp
     e = telefone['estado']
     t = telefone
+    if e_legado(t):
+        # Sem etapas: o aparelho ja estava funcionando antes de entrar aqui (tela propria, telefone_legado.html)
+        return {'estado': e, 'legado': True, 'passos': [], 'dica': '', 'mac': '', 'atual': None, 'feitos': 0, 'total': 0,
+                'assinatura': f'legado:{e}', 'wifi': False, 'modelo_nome': 'Telefone da rede antiga', 'pode_informar_ligado': False}
     ligou = t['familia_ligou_em'] is not None or t['config_entregue_em'] is not None   # buscar config prova que ligou
     wifi = t['modelo'] == 'grpw'
     cr = svc_cri.por_id(conn, t['crianca_id'])
