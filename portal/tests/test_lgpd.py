@@ -38,7 +38,7 @@ def test_meus_dados_exporta_tudo(client, app):
     cid = criar_crianca(client, 'ana01')
     cr = crianca_row(app, cid)
     post(client, f'/crianca/{cid}/telefone', acao='informar', mac=MAC, serial=SN)
-    post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11987654321', apelido='Mãe')
+    post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11987654321', apelido='Mãe')
     _ligacao(app, cr['id_rede'], '9' + cr['id_rede'], '2026-10-27 10:00:00')
     r = client.get('/meus-dados.json')
     assert r.status_code == 200 and 'attachment' in r.headers['Content-Disposition']
@@ -78,7 +78,7 @@ def test_exclusao_apaga_celulares_e_ligacoes(client, app):
     cadastrar_e_entrar(client, app)
     cid = criar_crianca(client, 'ana01')
     cr = crianca_row(app, cid)
-    post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11987654321', apelido='Mãe')
+    post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11987654321', apelido='Mãe')
     _ligacao(app, cr['id_rede'], '9' + cr['id_rede'], '2026-10-27 10:00:00')
     _ligacao(app, '11987654321', cr['id_rede'], '2026-10-27 11:00:00')
     r = post(client, '/excluir-conta', confirmacao='EXCLUIR')
@@ -96,6 +96,8 @@ def test_previa_de_compartilhamento(client, app):
     r = client.get('/')
     h = r.data.decode()
     assert 'property="og:image" content="http://teste/static/og.png"' in h
-    assert 'property="og:title" content="Telefone Fixo: adiar o celular sem isolar as crianças"' in h
+    assert 'property="og:title" content="Telefone Fixo"' in h
+    assert 'property="og:description" content="Uma rede de telefones de casa para as crianças ligarem para os amigos.' in h
+    assert 'adiar o celular' not in h.split('</head>')[0].replace(h.split('<title>')[1].split('</title>')[0], '')
     assert 'name="twitter:card" content="summary_large_image"' in h
     assert client.get('/static/og.png').status_code == 200

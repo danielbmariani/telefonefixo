@@ -49,6 +49,11 @@ def _agora_sp(horas=0):
     return (datetime.now(TZ_SP) + timedelta(hours=horas)).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def _tarde():
+    # dentro da janela 08:00-22:00 importada do portal antigo; datetime.now() falhava depois das 22 h (25/11/2026)
+    return datetime.now(TZ_SP).replace(hour=15, minute=0, second=0, microsecond=0)
+
+
 @pytest.fixture
 def antigo(tmp_path):
     """SQLite no formato do portal antigo: 3 familias, 4 aparelhos (016 nunca ativado), permissoes, horarios, ligacoes."""
@@ -133,8 +138,8 @@ def test_importa_contas_criancas_amizades_horarios_e_ligacoes(app, antigo):
         mada = criancas.por_id_rede(c, '011')
         assert amizades.permitido(c, '045', '011') and amizades.permitido(c, '011', '045')
         assert c.execute(text("SELECT count(*) FROM call_logs")).scalar() == 3
-        assert chamadas.decidir(c, '045', '011', datetime.now(TZ_SP)) == ('ALLOW', None)
-        assert chamadas.decidir(c, '011', '012', datetime.now(TZ_SP))[0] == 'BLOCK_PERMISSION'   # pendente nao libera
+        assert chamadas.decidir(c, '045', '011', _tarde()) == ('ALLOW', None)
+        assert chamadas.decidir(c, '011', '012', _tarde())[0] == 'BLOCK_PERMISSION'   # pendente nao libera
         pend = c.execute(text("SELECT estado FROM amizades WHERE de_crianca_id=:a AND para_crianca_id=:b"),
                          {'a': mada['id'], 'b': criancas.por_id_rede(c, '012')['id']}).scalar()
         assert pend == 'pendente'
@@ -212,13 +217,13 @@ def test_crianca_nova_pede_amizade_ao_id_legado_e_liga(client, app, antigo):
     post(client, f'/crianca/{ina["id"]}/contatos', acao='aceitar', amizade_id=aid)
     B = crianca_row(app, cn)
     with app.engine.begin() as c:
-        assert chamadas.decidir(c, '045', B['id_rede'], datetime.now(TZ_SP)) == ('ALLOW', None)
-        assert chamadas.decidir(c, B['id_rede'], '045', datetime.now(TZ_SP)) == ('ALLOW', None)
+        assert chamadas.decidir(c, '045', B['id_rede'], _tarde()) == ('ALLOW', None)
+        assert chamadas.decidir(c, B['id_rede'], '045', _tarde()) == ('ALLOW', None)
         # 9 + ID legado e o celular da propria familia (ainda sem numero cadastrado)
-        assert chamadas.decidir(c, '045', '9045', datetime.now(TZ_SP))[0] == 'BLOCK_PARENT'
-        assert chamadas.decidir(c, B['id_rede'], '9045', datetime.now(TZ_SP))[0] == 'BLOCK_PERMISSION'
+        assert chamadas.decidir(c, '045', '9045', _tarde())[0] == 'BLOCK_PARENT'
+        assert chamadas.decidir(c, B['id_rede'], '9045', _tarde())[0] == 'BLOCK_PERMISSION'
         # 0 + ramal (grupo do v1) nao existe mais
-        assert chamadas.decidir(c, '011', '0045', datetime.now(TZ_SP))[0] == 'BLOCK_UNKNOWN'
+        assert chamadas.decidir(c, '011', '0045', _tarde())[0] == 'BLOCK_UNKNOWN'
     html = client.get(f'/crianca/{ina["id"]}/contatos').get_data(as_text=True)
     assert 'bia02' in html
 

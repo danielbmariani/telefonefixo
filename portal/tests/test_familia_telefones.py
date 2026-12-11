@@ -42,23 +42,25 @@ def test_tela_cadastra_e_remove(client, app):
     cadastrar_e_entrar(client, app)
     cid = criar_crianca(client, 'ana01')
     r = client.get(f'/crianca/{cid}/telefones')
-    assert r.status_code == 200 and 'Nenhum celular cadastrado'.encode() in r.data
-    r = post(client, f'/crianca/{cid}/telefones/novo-celular', numero='(11) 98765-4321', apelido='  Mãe  ', follow_redirects=True)
+    assert r.status_code == 200 and 'Nenhum telefone ainda'.encode() in r.data
+    r = post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='(11) 98765-4321', apelido='  Mãe  ', follow_redirects=True)
     assert '(11) 98765-4321'.encode() in r.data and 'Mãe'.encode() in r.data
     # repetido e limite
-    r = post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11987654321', apelido='x', follow_redirects=True)
+    r = post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11987654321', apelido='x', follow_redirects=True)
     assert 'já está cadastrado'.encode() in r.data
-    post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11911111111', apelido='Pai')
-    r = post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11933333333', apelido='Tio', follow_redirects=True)
-    assert 'No máximo 2'.encode() in r.data
+    post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11911111111', apelido='Pai')
+    r = post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11933333333', apelido='Tio', follow_redirects=True)
+    assert 'Os dois atalhos já estão em uso'.encode() in r.data
     fid = crianca_row(app, cid)['familia_id']
     with app.engine.begin() as c:
         rows = fam.listar(c, fid)
         assert [(t['numero'], t['posicao']) for t in rows] == [('11987654321', 1), ('11911111111', 2)]
         primeiro = rows[0]['id']
-    # trocar ordem pela tela
-    r = post(client, f'/crianca/{cid}/telefones', acao='trocar', follow_redirects=True)
-    assert 'Ordem trocada'.encode() in r.data
+    # trocar ordem pela pagina Editar do celular
+    html = client.get(f'/crianca/{cid}/telefones/{primeiro}').get_data(as_text=True)
+    assert 'Trocar os atalhos' in html and f'8{crianca_row(app, cid)["id_rede"]}#' in html
+    r = post(client, f'/crianca/{cid}/telefones/{primeiro}', acao='trocar', follow_redirects=True)
+    assert 'Atalhos trocados: ana01 agora disca 8'.encode() in r.data
     with app.engine.begin() as c:
         assert [(t['numero'], t['posicao']) for t in fam.listar(c, fid)] == [('11911111111', 1), ('11987654321', 2)]
     # cartao mostra 9 e 8 com os apelidos
@@ -66,7 +68,7 @@ def test_tela_cadastra_e_remove(client, app):
     cr = crianca_row(app, cid)
     assert f"Pai (celular)".encode() in r.data and f"9{cr['id_rede']}#".encode() in r.data and f"8{cr['id_rede']}#".encode() in r.data
     r = post(client, f'/crianca/{cid}/telefones', acao='remover', id=str(primeiro), follow_redirects=True)
-    assert 'Número removido'.encode() in r.data
+    assert 'Mãe saiu da lista'.encode() in r.data
     with app.engine.begin() as c:
         rows = fam.listar(c, fid)
         assert len(rows) == 1 and rows[0]['posicao'] == 1          # ficou so o Pai, na posicao 1
@@ -166,23 +168,25 @@ def test_pagina_mostra_numero_que_aparece_no_celular(client, app):
     cadastrar_e_entrar(client, app)
     cid = criar_crianca(client, 'ana01')
     app.cfg.TRONCO_NUMERO, app.cfg.TRONCO_NUMERO_SAIDA = '1151083530', '1154441774'
-    # Antes de cadastrar qualquer celular o aviso ja aparece
+    # Sem telefone nenhum, o bloco "Para ligar para X" ja mostra o numero da rede e pede para salvar os dois
     html = client.get(f'/crianca/{cid}/telefones').get_data(as_text=True)
-    assert 'Salve estes dois números nos contatos do celular' in html
-    aviso = html.split('id="aviso-dois-numeros"')[1].split('</div>')[0]
-    assert '(11) 5444-1774' in aviso and '(11) 5108-3530' in aviso and 'pode aparecer qualquer um dos dois' in aviso
-    post(client, f'/crianca/{cid}/telefones/novo-celular', numero='11987654321', apelido='Mãe')
-    html = client.get(f'/crianca/{cid}/telefones').get_data(as_text=True)
-    assert 'Salve estes dois números' in html and '<span class="mono discar-caixa">(11) 5108-3530</span>' in html
-    # Com um numero so (depois da portabilidade), o aviso fala de um numero
+    bloco = html.split('id="h-ligar"')[1].split('</section>')[0]
+    assert 'Quando você cadastrar um telefone' in bloco and '<span class="mono discar-caixa">(11) 5108-3530</span>' in bloco
+    assert 'pode aparecer também o <strong class="mono text-nowrap">(11) 5444-1774</strong>. Salve os dois' in bloco
+    assert 'alert-danger' not in html                      # nada em vermelho no estado normal
+    # Ao cadastrar quem recebe ligacao, a confirmacao traz o conselho de salvar o numero
+    r = post(client, f'/crianca/{cid}/telefones/novo', atalho='1', numero='11987654321', apelido='Mãe', recebe='1', follow_redirects=True)
+    html = r.get_data(as_text=True)
+    assert 'Para ligar para ana01, Mãe disca (11) 5108-3530: salve nos contatos como' in html
+    assert '<strong>Mãe</strong> disca <span class="mono discar-caixa">(11) 5108-3530</span>' in html
+    # Com um numero so (depois da portabilidade), some a frase do segundo numero
     app.cfg.TRONCO_NUMERO_SAIDA = '1151083530'
     html = client.get(f'/crianca/{cid}/telefones').get_data(as_text=True)
-    assert 'Salve este número nos contatos do celular' in html and 'dois números' not in html
-    assert html.count('(11) 5108-3530') >= 2
-    # Sem tronco configurado, nenhum aviso
+    assert 'Salve os dois' not in html and '(11) 5444-1774' not in html
+    # Sem tronco configurado, o bloco inteiro some
     app.cfg.TRONCO_NUMERO = app.cfg.TRONCO_NUMERO_SAIDA = ''
     html = client.get(f'/crianca/{cid}/telefones').get_data(as_text=True)
-    assert 'aviso-dois-numeros' not in html
+    assert 'h-ligar' not in html
 
 
 # --- Outros telefones da lista (doc 20) ---

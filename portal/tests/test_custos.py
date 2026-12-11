@@ -113,10 +113,15 @@ def test_pagina_celulares_mostra_fase_de_teste(client, app):
     _lig(app, cr['id_rede'], '9' + cr['id_rede'], 60)
     r = client.get(f'/crianca/{cid}/telefones')
     html = r.get_data(as_text=True)
-    # em minutos, sem dinheiro: 1 min usado; do teto de R$ 5 sobram R$ 4,70, que dao 15 min para o celular
-    assert 'Fase de teste' in html and 'ana01: usou 1 min, restam cerca de 15 min' in html
-    assert 'cerca de 15 minutos quando a criança liga, ou cerca de 100 minutos quando ligam para ela' in html
-    assert 'R$' not in html and 'custo' not in html and 'paga' not in html
+    # 25/11/2026: o teto nao aparece na pagina enquanto nao e atingido (nem minutos, nem dinheiro)
+    assert 'Fase de teste' not in html and ' min</strong>' not in html and 'Restam' not in html
+    assert 'R$' not in html and 'custo' not in html and 'paga' not in html and 'h-minutos' not in html
+    # encostou no teto (R$ 5 a R$ 0,30/min): bloco amarelo no topo, em minutos, com o mes em que volta
+    post(client, f'/crianca/{cid}/telefones/novo', atalho='1', recebe='1', numero='11987654321', apelido='Mãe')
+    _lig(app, cr['id_rede'], '9' + cr['id_rede'], 17 * 60)
+    html = client.get(f'/crianca/{cid}/telefones').get_data(as_text=True)
+    assert 'h-minutos' in html and 'As ligações de ana01 com celular e telefone comum pararam até 1 de' in html
+    assert 'limite de minutos por mês' in html and 'R$' not in html
     r = client.get('/termos')
     assert b'2026-11-' in r.data and b'fase de teste' in r.data and b'R$' not in r.data
 

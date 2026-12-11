@@ -9,7 +9,7 @@ def test_id_com_copiar_no_alto_de_todas_as_paginas_da_crianca(client, app):
     cadastrar_e_entrar(client, app)
     cid = criar_crianca(client)
     c = crianca_row(app, cid)
-    for pagina in ('contatos', 'contatos/pedir', 'turmas', 'horarios', 'historico', 'telefones', 'telefones/novo', 'telefones/novo-celular', 'telefone'):
+    for pagina in ('contatos', 'contatos/pedir', 'turmas', 'horarios', 'historico', 'telefones', 'telefones/novo', 'telefone'):
         r = client.get(f'/crianca/{cid}/{pagina}')
         assert r.status_code == 200, pagina
         html = r.get_data(as_text=True)

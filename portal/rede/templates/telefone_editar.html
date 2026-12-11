@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ nome }} | Telefones da família{% endblock %}
+{% block content %}
+{% set ap = crianca.apelido %}
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mt-3 mb-2">
+  <h1 class="h3 mb-0">{{ nome }}</h1>
+  <a class="small" href="{{ url_for('familia.telefones', crianca_id=crianca.id) }}">Voltar aos telefones</a>
+</div>
+<p class="text-muted mb-3"><span class="mono">{{ numero }}</span>. {{ ap }} disca <span class="mono">{{ disca }}#</span>{% if atalho %}, o atalho{% endif %}. Para trocar o número, remova este e cadastre o novo.</p>
+<div class="card mb-3"><div class="card-body">
+<form method="post" data-enviando="Salvando…">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="salvar">
+  <div class="mb-3"><label class="form-label" for="apelido">Quem é</label>
+    <input class="form-control form-control-lg" id="apelido" name="apelido" maxlength="20" required autocomplete="off" value="{{ tel.apelido or '' }}">
+    <div class="form-text">Como aparece para {{ ap }}, no cartão e no visor do telefone.</div></div>
+  <div class="form-check mb-4">
+    <input class="form-check-input" type="checkbox" id="recebe" name="recebe" value="1" {% if tel.recebe %}checked{% endif %}>
+    <label class="form-check-label" for="recebe">Esse telefone também pode ligar para {{ ap }}</label>
+    <div class="form-text">Quem pode, disca {% if numero_rede %}<span class="mono text-nowrap">{{ numero_rede }}</span>{% else %}o número da rede{% endif %} e toca no telefone de {{ ap }}. Desmarque para lojas e serviços.</div>
+  </div>
+  <button class="btn btn-primary btn-lg">Salvar</button>
+</form>
+</div></div>
+{% if pode_trocar %}
+<form method="post" class="mb-3" data-enviando="Trocando…"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="trocar">
+  <button class="btn btn-link p-0 text-start">Trocar os atalhos: {{ nome }} passa a ser <span class="mono">{{ outro_prefixo }}{{ crianca.id_rede }}#</span></button></form>
+{% endif %}
+<form method="post" class="mt-4" onsubmit="return confirm('Tirar {{ nome }} da lista?')"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="remover">
+  <button class="btn btn-outline-danger">Tirar {{ nome }} da lista</button></form>
+<p class="small text-muted mt-2">{{ ap }} deixa de ligar para esse número{% if tel.recebe %}, e ele deixa de ligar para {{ ap }}{% endif %}.</p>
+{% endblock %}

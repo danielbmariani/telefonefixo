@@ -172,6 +172,21 @@ def mudar_recebe(conn, familia_id, telefone_id, recebe):
     return bool(r.rowcount)
 
 
+def editar(conn, familia_id, telefone_id, apelido, recebe):
+    """Pagina "Editar" (25/11/2026): nome e "tambem pode ligar para a crianca". O numero nao muda: para trocar,
+    a familia remove e cadastra de novo."""
+    tel = por_id(conn, familia_id, telefone_id)
+    if not tel or not tel['ativo']:
+        raise ErroUsuario('Esse telefone não está mais na lista.')
+    nome = limpar_apelido(apelido)
+    if not nome:
+        raise ErroUsuario('Diga quem é: o nome aparece para a criança e no visor do telefone.')
+    conn.execute(update(db.familia_telefones).where(db.familia_telefones.c.id == tel['id']).values(apelido=nome, recebe=bool(recebe)))
+    auditoria.registrar(conn, 'familia_telefone_editado', 'familia', familia_id, 'familia_telefone', tel['id'],
+                        {'recebe': bool(recebe), 'nome_mudou': nome != (tel['apelido'] or '')})
+    return nome
+
+
 def apelido_do_numero(conn, familia_id, numero):
     """Nome que a familia deu ao numero (ativo primeiro; se removido, o ultimo nome), ou None."""
     rows = conn.execute(select(db.familia_telefones.c.apelido, db.familia_telefones.c.ativo)

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ nome_rede }}: adiar o celular sem isolar as crianças{% endblock %}
+{# Na previa do link vai so o nome: o slogan lia como anuncio (11/12/2026) #}
+{% block og_titulo %}{{ nome_rede }}{% endblock %}
 {% block main_class %}{% endblock %}
 {% block topo_class %} quieto{% endblock %}
 {% block avisos %}{% set avisos_classe = 'container mt-3' %}{% include "_avisos.html" %}{% endblock %}

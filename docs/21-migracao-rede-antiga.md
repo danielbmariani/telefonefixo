@@ -133,3 +133,23 @@ O que segura: conta verificada para pedir, 10 pendentes por criança e 20 por di
 só amizade aceita toca. Decisão do Daniel: esperar; se aparecer abuso, a regra é pedido para ID legado só
 partir da própria família legada (uma condição em `amizades.pedir`, turmas continuam). Solução definitiva:
 renumerar para 6 dígitos quando os aparelhos forem reconfigurados pelo GDMS.
+
+## 8. Incidente: fail2ban baniu o encaminhador (27 e 28/11/2026)
+
+Sintoma relatado em 28/11 à tarde: de um aparelho antigo, qualquer número discado dava ocupado. Na central ele
+estava `Unavailable`, e `rede-antiga.sh estado` não mostrava nenhum `0XX`. O VPS antigo encaminhava normalmente
+(SYN e REGISTER saíam dele para a central), mas a central respondia ICMP *port unreachable* para tudo que vinha
+do IP antigo: regra `reject` do fail2ban (jail `asterisk`), avaliada antes do `ACCEPT` da porta 5060 para esse IP.
+
+Causa: a amplificação prevista no item 6. Os scanners de SIP que batem no VPS antigo chegam à central mascarados
+com o IP dele; cinco `InvalidAccountID` (contas que não existem) em 10 minutos bastaram para o ban de 24 h. O
+limite de 30 pacotes/min por origem no FORWARD do VPS antigo reduz o volume, mas não o número de contas inválidas.
+Linha do tempo no `fail2ban.log`: ban em 17/11 14:48 (desfeito na hora da virada), ban em 27/11 06:24, unban
+automático em 28/11 06:24 e novo ban dois minutos depois. A rede antiga ficou fora do ar por cerca de 32 h sem
+ninguém reclamar antes da tarde de 28/11.
+
+Correção: `ignoreip = 127.0.0.1/8 ::1 163.176.157.229` na jail `asterisk`
+(`deploy/seguranca/fail2ban-jail.local`), `fail2ban-client reload asterisk` e `unbanip`. Os 7 aparelhos
+registraram em 30 s. Os scanners que passam pelo encaminhador seguem rejeitados pelo Asterisk (senha errada ou
+conta inexistente), só não geram mais ban; esse é o preço de não distinguir a origem atrás do MASQUERADE.
+Pendência: um alerta no job diário quando nenhum `0XX` estiver registrado, para não depender de alguém ligar.

@@ -228,3 +228,42 @@ pode dar um nome curto opcional ("Ana"). A voz usa o nome nos grupos e no menu (
 faixa do ID e na lista de crianças; nas frases das abas continua o apelido. Campo no passo 4 do cadastro e na
 página `/crianca/<id>/nome` (link na lista de crianças). Apelidos e nomes falados a 1,25 de ritmo.
 
+## Aba Telefones refeita (25/11/2026): uma lista, um botão, um número
+
+O Daniel achou a aba "muito bagunça e complicada" (captura com dois alertas no topo, quatro títulos de peso igual e
+duas listas). Diagnóstico: a página pedia que o pai segurasse sete conceitos (celular de casa, outro telefone,
+atalho 9/8+ID, número da rede, número de saída, DDD da casa, "recebe"), a divisão celulares/outros era técnica (a
+diferença é só o atalho), o alerta vermelho sinalizava erro sem haver erro, e "quem liga para a criança" aparecia em
+quatro lugares. Protótipo aprovado antes de mexer no código (artefato com cinco estados em 390 e 1280).
+
+O que ficou:
+- **Dois títulos**, como em Amigos: "Telefones da família" (lista única, celulares de casa primeiro com a marca
+  "· atalho", "· só X liga" quando não recebe; ações Editar e Remover) e "Para ligar para X" (nomes de quem pode,
+  número da rede na caixa azul, conselho de salvar nos contatos, segundo número quando houver). Nenhum alerta no
+  estado normal.
+- **Um botão**: "Adicionar telefone". O formulário ganhou a caixa "É o celular de vocês (mãe, pai)", que dá o atalho
+  enquanto houver vaga 9 ou 8. `novo-celular` redireciona (301) para `novo`; com `MAX_OUTROS = 0` o formulário
+  cadastra só celular de casa.
+- **Página Editar** (`/crianca/<id>/telefones/<tid>`): nome (antes não dava para corrigir sem remover), "também
+  pode ligar para X", trocar os atalhos (9 vira 8) e remover. Serviço `familia_telefones.editar`.
+- **Linhas calmas embaixo da lista**: regra do DDD com o link Trocar/Confirmar/Escolher e botão de contorno do
+  cartão. "Cabem mais N" só com 3 vagas ou menos. Roaming em letra miúda no fim.
+- **Teto de minutos fora da página** (pedido do Daniel no mesmo dia: "não é ilimitado agora?"). Desde a Vono o
+  minuto não custa, mas `custos.py` ainda corta em 300 min de saída e 1.800 de entrada por criança por mês
+  (decisão de 09/11, segurança). A página não fala nisso: sem linha de minutos e sem "Fase de teste"; só um bloco
+  amarelo no topo quando a criança encosta no teto ("As ligações de X com celular e telefone comum pararam até 1 de
+  dezembro"), porque aí o telefone recusa e a família precisa saber por quê. Os termos continuam citando a fase de
+  teste e o limite (texto jurídico, não mexido).
+- **O conselho de salvar o número** migrou para o momento certo: a confirmação verde logo depois de cadastrar um
+  telefone que recebe ligação, e o bloco "Para ligar para X".
+- Texto da origem do DDD: "pelos telefones já cadastrados" (a sugestão conta qualquer número da lista).
+
+Capturas em 390 e 1280 (`~/Desktop/aba-telefones-depois/`: cheia, vazia, recém-cadastrado, novo, editar); script
+`capturar_telefones.py` no scratchpad da sessão. Testes ajustados em `test_telas_telefones`, `test_familia_telefones`,
+`test_custos`, `test_lgpd`, `test_id_visivel`. Pendências fora da página (26/11/2026, decisões do Daniel):
+(a) portabilidade do (11) 5108-3530 para a Vono ainda não feita; Daniel vai fazer. Quando concluir, zerar
+`REDE_TRONCO_NUMERO_SAIDA` no servidor tira a frase do segundo número, e é preciso rever o que a queda para a
+Nvoip apresenta como número de origem (8 ligações caíram nela em novembro). (b) Teto por criança fica em
+`REDE_TETO_CRIANCA_MES=90` (300 min saída / 1.800 entrada): em novembro a criança que mais falou com celular
+ficou em 54 min, ninguém chegou perto, e a página só fala do teto quando bate. (c) `rede/textos/termos.md`
+ainda cita fase de teste e limite de minutos; ajustar junto com a próxima leva de mudanças de texto, não sozinho.

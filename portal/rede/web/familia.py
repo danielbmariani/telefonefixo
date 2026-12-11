@@ -517,7 +517,7 @@ def historico(crianca_id):
 
 # --- Conta ---
 
-# --- Telefones da familia: celulares de casa (9/8+ID), outros telefones pelo numero (doc 20), entrada pelo tronco ---
+# --- Telefones da familia (doc 20; aba refeita em 25/11/2026): uma lista, celulares de casa com atalho 9/8+ID e outros pelo numero ---
 
 @bp.route('/celulares')
 @login_obrigatorio
@@ -547,104 +547,151 @@ def _ddd_da_casa(fid):
     return d, origem, svc_ddd.descrever_origem(origem, lugar, apelido)
 
 
+MESES = ('janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro')
+
+
+def _primeiro_do_mes_que_vem():
+    """'1 de dezembro': quando os minutos do mes voltam."""
+    from ..tempo import agora, em_sp
+    return f'1 de {MESES[em_sp(agora()).month % 12]}'
+
+
+def _numeros_da_rede():
+    """(numero que a familia disca para falar com a crianca, numero que pode aparecer quando a crianca liga se for
+    outro, senao '')."""
+    rede = svc_fam.formatar(_cfg().TRONCO_NUMERO)
+    saida = svc_fam.formatar(_cfg().TRONCO_NUMERO_SAIDA)
+    return rede, (saida if saida and saida != rede else '')
+
+
 @bp.route('/crianca/<int:crianca_id>/telefones', methods=['GET', 'POST'])
 @login_obrigatorio
 @consentimento_obrigatorio
 def telefones(crianca_id):
-    """Aba Telefones. Os numeros sao da familia (valem para todas as criancas dela); a aba existe em cada crianca."""
+    """Aba Telefones (revisao de 25/11/2026): uma lista so com os celulares de casa (atalho 9/8+ID) e os outros
+    telefones, um botao de adicionar, e o resto (nome, recebe, ordem dos atalhos) na pagina Editar de cada um.
+    Os numeros sao da familia (valem para todas as criancas dela); a aba existe em cada crianca."""
     from .. import ddd as svc_ddd
+    from ..servicos import custos
     c = crianca_da_familia(crianca_id)
     fid = g.familia['id']
     if request.method == 'POST':
-        try:
-            acao = request.form.get('acao')
-            tid = int(request.form.get('id', '0') or 0)
-            if acao == 'remover':
-                svc_fam.remover(conn(), fid, tid)
-                flash('Número removido.', 'success')
-            elif acao == 'trocar':
-                svc_fam.trocar_ordem(conn(), fid)
-                flash('Ordem trocada.', 'success')
-            elif acao == 'recebe':
-                quer = request.form.get('valor') == '1'
-                tel = svc_fam.por_id(conn(), fid, tid)
-                if tel and svc_fam.mudar_recebe(conn(), fid, tid, quer):
-                    nome = tel['apelido'] or svc_fam.formatar(tel['numero'])
-                    flash(f'{nome} {"agora pode ligar para " + c["apelido"] if quer else "não liga mais para " + c["apelido"]}.', 'success')
-        except ErroUsuario as e:
-            flash(str(e), 'danger')
+        if request.form.get('acao') == 'remover':
+            tel = svc_fam.por_id(conn(), fid, int(request.form.get('id', '0') or 0))
+            if tel and svc_fam.remover(conn(), fid, tel['id']):
+                flash(f'{tel["apelido"] or svc_fam.formatar(tel["numero"])} saiu da lista.', 'success')
         return redirect(url_for('familia.telefones', crianca_id=c['id']))
     cs = svc_cri.listar(conn(), fid)
-    from ..servicos import custos
-    usos = [(cr, custos.uso_crianca_mes(conn(), cr['id_rede'], _cfg())) for cr in cs]
+    com_teto = custos.franquia_minutos(conn(), _cfg()) is not None
     ddd_casa, ddd_origem, ddd_descricao = _ddd_da_casa(fid)
-    outros = svc_fam.listar_outros(conn(), fid)
-    return render_template('telefones.html', crianca=c, active_tab='telefones', atalhos=svc_fam.listar_atalhos(conn(), fid),
-                           outros=outros, outros_recebem=[t for t in outros if t['recebe']], criancas=cs, usos=usos,
-                           franquia=custos.franquia_minutos(conn(), _cfg()),
-                           maximo=svc_fam.MAX_POR_FAMILIA, max_outros=_cfg().MAX_OUTROS, formatar=svc_fam.formatar, prefixos=svc_fam.PREFIXOS,
+    tels = svc_fam.listar(conn(), fid)
+    outros = [t for t in tels if t['posicao'] is None]
+    numero_rede, numero_saida = _numeros_da_rede()
+    return render_template('telefones.html', crianca=c, active_tab='telefones', telefones=tels,
+                           recebem=[t for t in tels if t['recebe']], criancas=cs,
+                           sem_minutos=bool(tels and com_teto and custos.uso_crianca_mes(conn(), c['id_rede'], _cfg())['restam'] <= 0),
+                           mes_que_vem=_primeiro_do_mes_que_vem(),
+                           max_outros=_cfg().MAX_OUTROS, vagas=max(0, _cfg().MAX_OUTROS - len(outros)),
+                           pode_adicionar=len(outros) < _cfg().MAX_OUTROS or len(tels) - len(outros) < svc_fam.MAX_POR_FAMILIA,
+                           formatar=svc_fam.formatar, prefixos=svc_fam.PREFIXOS,
                            discagem=lambda n: svc_ddd.formatar_discagem(n, ddd_casa),
                            ddd_casa=ddd_casa, ddd_origem=ddd_origem, ddd_descricao=ddd_descricao, ddd_rotulo=svc_ddd.rotulo(ddd_casa or ''),
-                           numero_rede=svc_fam.formatar(_cfg().TRONCO_NUMERO) or 'o número da rede',
-                           numero_saida=svc_fam.formatar(_cfg().TRONCO_NUMERO_SAIDA) or '')
+                           numero_rede=numero_rede, numero_saida=numero_saida)
 
 
 @bp.route('/crianca/<int:crianca_id>/telefones/novo', methods=['GET', 'POST'])
 @login_obrigatorio
 @consentimento_obrigatorio
 def telefone_novo(crianca_id):
-    """Outro telefone da lista (doc 20): quem e, numero (com ou sem DDD) e se tambem pode ligar para a crianca."""
+    """Um formulario para qualquer telefone da familia: quem e, numero (com ou sem DDD), se tambem pode ligar para
+    a crianca e, enquanto houver vaga, se e o celular de voces (ganha o atalho 9 ou 8 + ID). Com MAX_OUTROS = 0 o
+    formulario cadastra so celulares de casa."""
     from .. import ddd as svc_ddd
     c = crianca_da_familia(crianca_id)
     fid = g.familia['id']
-    if _cfg().MAX_OUTROS <= 0:
-        abort(404)
+    atalhos = svc_fam.listar_atalhos(conn(), fid)
+    posicao_livre = min(set(svc_fam.PREFIXOS) - {t['posicao'] for t in atalhos}, default=None)
+    so_atalho = _cfg().MAX_OUTROS <= 0
+    if so_atalho and posicao_livre is None:
+        flash(f'No máximo {svc_fam.MAX_POR_FAMILIA} celulares de casa. Remova um para adicionar outro.', 'danger')
+        return redirect(url_for('familia.telefones', crianca_id=c['id']))
     ddd_casa, ddd_origem, ddd_descricao = _ddd_da_casa(fid)
+    numero_rede, _ = _numeros_da_rede()
     valores = None
     if request.method == 'POST':
-        valores = {'apelido': request.form.get('apelido', ''), 'numero': request.form.get('numero', ''), 'recebe': bool(request.form.get('recebe'))}
+        valores = {'apelido': request.form.get('apelido', ''), 'numero': request.form.get('numero', ''),
+                   'recebe': bool(request.form.get('recebe')), 'atalho': so_atalho or bool(request.form.get('atalho'))}
         try:
             if not svc_fam.limpar_apelido(valores['apelido']):
                 raise ErroUsuario('Diga quem é: o nome aparece para a criança e no visor do telefone.')
-            n = svc_fam.adicionar(conn(), fid, valores['numero'], valores['apelido'], atalho=False, recebe=valores['recebe'],
+            if valores['atalho'] and posicao_livre is None:
+                raise ErroUsuario('Os dois atalhos já estão em uso. Cadastre sem atalho, ou remova um dos celulares de casa.')
+            n = svc_fam.adicionar(conn(), fid, valores['numero'], valores['apelido'], atalho=valores['atalho'], recebe=valores['recebe'],
                                   ddd_casa=ddd_casa, max_outros=_cfg().MAX_OUTROS)
             sem_ddd = len(''.join(ch for ch in valores['numero'] if ch.isdigit())) in (8, 9)
             if sem_ddd and ddd_casa and ddd_origem != 'familia':
                 # Cadastrou sem DDD confiando na sugestao: ela vira o DDD da casa, com a origem registrada
                 contas.definir_ddd(conn(), fid, ddd_casa, ddd_origem)
             nome = svc_fam.limpar_apelido(valores['apelido'])
-            flash(f'{nome}: {svc_fam.formatar(n)}. {c["apelido"]} disca {svc_ddd.formatar_discagem(n, ddd_casa)}#.'
-                  + (f' DDD da casa: {ddd_casa}.' if sem_ddd else ''), 'success')
-            return redirect(url_for('familia.telefones', crianca_id=c['id']) + '#outros')
-        except ErroUsuario as e:
-            flash(str(e), 'danger')
-    return render_template('telefone_novo.html', crianca=c, active_tab='telefones', valores=valores, ddd_casa=ddd_casa,
-                           ddd_descricao=ddd_descricao if ddd_origem != 'familia' else '', max_outros=_cfg().MAX_OUTROS)
-
-
-@bp.route('/crianca/<int:crianca_id>/telefones/novo-celular', methods=['GET', 'POST'])
-@login_obrigatorio
-@consentimento_obrigatorio
-def celular_novo(crianca_id):
-    """Celular de casa: ganha o atalho 9 ou 8 + ID."""
-    c = crianca_da_familia(crianca_id)
-    fid = g.familia['id']
-    atalhos = svc_fam.listar_atalhos(conn(), fid)
-    posicao = min(set(svc_fam.PREFIXOS) - {t['posicao'] for t in atalhos}, default=None)
-    if posicao is None:
-        flash(f'No máximo {svc_fam.MAX_POR_FAMILIA} celulares de casa. Remova um para adicionar outro.', 'danger')
-        return redirect(url_for('familia.telefones', crianca_id=c['id']))
-    valores = None
-    if request.method == 'POST':
-        valores = {'apelido': request.form.get('apelido', ''), 'numero': request.form.get('numero', '')}
-        try:
-            n = svc_fam.adicionar(conn(), fid, valores['numero'], valores['apelido'])
-            flash(f'Número {svc_fam.formatar(n)} cadastrado. {c["apelido"]} disca {svc_fam.PREFIXOS[posicao]}{c["id_rede"]}#.', 'success')
+            disca = f'{svc_fam.PREFIXOS[posicao_livre]}{c["id_rede"]}' if valores['atalho'] else svc_ddd.formatar_discagem(n, ddd_casa)
+            msg = f'{nome}: {svc_fam.formatar(n)}. {c["apelido"]} disca {disca}#.' + (f' DDD da casa: {ddd_casa}.' if sem_ddd else '')
+            if valores['recebe'] and numero_rede:
+                # O momento certo para o conselho de salvar o numero: logo depois de cadastrar quem vai receber ligacao
+                msg += f' Para ligar para {c["apelido"]}, {nome} disca {numero_rede}: salve nos contatos como "{_cfg().NOME_REDE}".'
+            flash(msg, 'success')
             return redirect(url_for('familia.telefones', crianca_id=c['id']))
         except ErroUsuario as e:
             flash(str(e), 'danger')
-    return render_template('celular_novo.html', crianca=c, active_tab='telefones', valores=valores, posicao=posicao,
-                           prefixo=svc_fam.PREFIXOS[posicao])
+    return render_template('telefone_novo.html', crianca=c, active_tab='telefones', valores=valores, ddd_casa=ddd_casa,
+                           ddd_descricao=ddd_descricao if ddd_origem != 'familia' else '', max_outros=_cfg().MAX_OUTROS,
+                           so_atalho=so_atalho, prefixo_livre=svc_fam.PREFIXOS.get(posicao_livre), numero_rede=numero_rede)
+
+
+@bp.route('/crianca/<int:crianca_id>/telefones/novo-celular')
+@login_obrigatorio
+def celular_novo(crianca_id):
+    """Endereco do formulario de celular de casa ate 25/11/2026: agora e um formulario so."""
+    return redirect(url_for('familia.telefone_novo', crianca_id=crianca_id), code=301)
+
+
+@bp.route('/crianca/<int:crianca_id>/telefones/<int:telefone_id>', methods=['GET', 'POST'])
+@login_obrigatorio
+@consentimento_obrigatorio
+def telefone_editar(crianca_id, telefone_id):
+    """Pagina de um telefone da lista: nome, "tambem pode ligar para a crianca", ordem dos atalhos e remover."""
+    from .. import ddd as svc_ddd
+    c = crianca_da_familia(crianca_id)
+    fid = g.familia['id']
+    tel = svc_fam.por_id(conn(), fid, telefone_id)
+    if not tel or not tel['ativo']:
+        abort(404)
+    nome = tel['apelido'] or svc_fam.formatar(tel['numero'])
+    atalho = tel['posicao'] in svc_fam.PREFIXOS
+    if request.method == 'POST':
+        acao = request.form.get('acao')
+        try:
+            if acao == 'remover':
+                svc_fam.remover(conn(), fid, tel['id'])
+                flash(f'{nome} saiu da lista.', 'success')
+                return redirect(url_for('familia.telefones', crianca_id=c['id']))
+            if acao == 'trocar':
+                svc_fam.trocar_ordem(conn(), fid)
+                novo = svc_fam.por_id(conn(), fid, tel['id'])
+                flash(f'Atalhos trocados: {c["apelido"]} agora disca {svc_fam.PREFIXOS[novo["posicao"]]}{c["id_rede"]}# para {nome}.', 'success')
+                return redirect(url_for('familia.telefones', crianca_id=c['id']))
+            svc_fam.editar(conn(), fid, tel['id'], request.form.get('apelido', ''), bool(request.form.get('recebe')))
+            flash('Mudanças salvas.', 'success')
+            return redirect(url_for('familia.telefones', crianca_id=c['id']))
+        except ErroUsuario as e:
+            flash(str(e), 'danger')
+    ddd_casa, _, _ = _ddd_da_casa(fid)
+    atalhos = svc_fam.listar_atalhos(conn(), fid)
+    numero_rede, _ = _numeros_da_rede()
+    outro = next((p for p in svc_fam.PREFIXOS.values() if p != svc_fam.PREFIXOS.get(tel['posicao'])), None)
+    return render_template('telefone_editar.html', crianca=c, active_tab='telefones', tel=tel, nome=nome, atalho=atalho,
+                           numero=svc_fam.formatar(tel['numero']), numero_rede=numero_rede,
+                           disca=(svc_fam.PREFIXOS[tel['posicao']] + c['id_rede']) if atalho else svc_ddd.formatar_discagem(tel['numero'], ddd_casa),
+                           pode_trocar=atalho and len(atalhos) == 2, outro_prefixo=outro)
 
 
 @bp.route('/ddd', methods=['GET', 'POST'])

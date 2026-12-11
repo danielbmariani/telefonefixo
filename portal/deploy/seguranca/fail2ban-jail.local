@@ -15,6 +15,9 @@ backend = auto
 logpath = /var/log/asterisk/security.log
 maxretry = 5
 bantime = 24h
+# O VPS antigo (doc 21) encaminha a porta 5060 mascarando a origem: os scanners que batem nele chegam aqui com o IP
+# dele. Em 27/11/2026 o fail2ban baniu esse IP e derrubou os 7 aparelhos legados por 32 h. Nunca banir o encaminhador.
+ignoreip = 127.0.0.1/8 ::1 163.176.157.229
 
 [nginx-limit-req]
 enabled = true

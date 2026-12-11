@@ -209,6 +209,9 @@ body.com-abas .topo { position: static; box-shadow: none; }
 .lista .acoes .btn-link.perigo:hover { color: var(--vermelho); }
 .lista.suave li { color: var(--tinta-suave); padding-top: .5rem; padding-bottom: .5rem; }
 .lista.suave li strong { font-weight: 700; color: var(--tinta-suave); }
+/* Aba Telefones (25/11): linhas calmas embaixo da lista (minutos do mes, DDD da casa, cartao) */
+.rodape-lista { margin-top: .9rem; display: grid; gap: .45rem; }
+.rodape-lista p { margin: 0; }
 .bloco-atencao { margin-top: 1.25rem; background: var(--sol-claro); border: 1px solid #f0dc95; border-radius: var(--raio); padding: 1rem 1.1rem 1.1rem; }
 .bloco-atencao h2 { font-size: 1.1rem; margin: 0 0 .7rem; color: #5c4400; }
 .bloco-atencao .lista { border-color: #f0dc95; }

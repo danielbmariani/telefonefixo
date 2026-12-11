@@ -183,7 +183,7 @@ def descrever_origem(origem, lugar, apelido_crianca=None):
     if origem == 'familia':
         return 'escolhido por você'
     if origem == 'celulares':
-        return 'pelos celulares de casa'
+        return 'pelos telefones já cadastrados'
     if origem in ('telefone_ip', 'navegador_ip') and lugar:
         onde = f"{lugar['municipio']}, {lugar['uf']}" if lugar.get('uf') else lugar['municipio']
         perto = 'perto de ' if (lugar.get('raio_km') or 0) > RAIO_CONFIAVEL_KM else 'em '
