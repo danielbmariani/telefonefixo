@@ -36,8 +36,8 @@ entendimento".
 O que a própria conversa mostra:
 
 - Para explicar como ligar para o celular dela foi preciso escrever "disca 9 e o ID, tudo junto, 7
-  dígitos, 9656735#". É o bloqueio de entendimento.
-- "Depois aceita a gente: 656735". A aprovação de amigo é uma tarefa que cai no pai, e ela a sentiu
+  dígitos, 9[ID]#". É o bloqueio de entendimento.
+- "Depois aceita a gente: [ID]". A aprovação de amigo é uma tarefa que cai no pai, e ela a sentiu
   como burocracia, não como proteção.
 - Os itens 1 e 3 da lista dela (telemarketing e ligações criminosas) são o que a rede elimina por
   desenho. A solução dela para o 3 é o mesmo controle, transferido para a criança. E os trotes que as
