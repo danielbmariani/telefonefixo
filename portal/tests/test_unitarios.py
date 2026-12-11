@@ -57,6 +57,17 @@ def test_travas_por_modelo():
     grp = gx.pvalues_travas('senhaadmin123', 'grp')
     ht = gx.pvalues_travas('senhaadmin123', 'ht')
     assert grp['P1357'] == '3' and grp['P22373'] == '1' and grp['P196'] == gx.senha_usuario_aparelho('senhaadmin123')
+    assert grp['P1565'] == '2' and grp['P8446'] == '0'   # tecla Mute em repouso nao liga o DND; DND desligado
+    # teclas que a crianca aperta sem querer (11/12/2026): Mute na ligacao, Headset, Mensagem, transferencia,
+    # conferencia e chamada em espera desligados; toque fixo; softkeys so o minimo, sem Hold
+    assert grp['P22441'] == '1' and grp['P1312'] == '2' and grp['P22600'] == '1'
+    assert grp['P1341'] == '1' and grp['P1311'] == '1' and grp['P91'] == '1'
+    assert grp['P8352'] == '4' and grp['P8392'] == '1'
+    assert grp['P2939'] == '1' and grp['P8348'] == '' and grp['P2923'] == '1' and grp['P2928'] == 'EndCall'
+    assert not any('Hold' in grp[p] or 'Transfer' in grp[p] or 'Conf' in grp[p] for p in gx.TRAVAS_TECLAS_GRP)
+    fab = gx.pvalues_fabrica('grp')
+    assert all(fab[p] == f for p, (_, f) in gx.TRAVAS_TECLAS_GRP.items()) and fab['P8392'] == '0'
+    assert 'Custom-Hold' in fab['P2928'] and 'P91' not in gx.pvalues_fabrica('ht')
     assert ht == {'P2': 'senhaadmin123', 'P1650': '0', 'P276': '1'}   # HT80x: sem teclado, so admin/web/ssh
     assert gx.pvalues_provisionamento('http://p/', modelo='ht')['P6767'] == '1'
     assert gx.nome_arquivo('C0:74:AD:01:02:03') == 'cfgc074ad010203.xml'

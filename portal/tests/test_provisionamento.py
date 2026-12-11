@@ -36,6 +36,7 @@ def test_entrega_xml_e_transiciona(client, app):
     assert cfg['P2'] == t['admin_senha']
     # travas oficiais do GRP260x (bancada/referencia-pvalues): menu fechado, reset com senha, so HTTPS, sem SSH
     assert cfg['P1357'] == '3' and cfg['P22373'] == '1' and cfg['P1650'] == '0' and cfg['P8469'] == '0' and cfg['P276'] == '1'
+    assert cfg['P1565'] == '2' and cfg['P8446'] == '0'
     assert cfg['P196'] and cfg['P196'] != t['admin_senha'] and cfg['P196'].isalnum()
     t2 = telefone_row(app, cid)
     assert t2['estado'] == 'config_entregue' and t2['ultimo_prov_ua'].startswith('Grandstream')

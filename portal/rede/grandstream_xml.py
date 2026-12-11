@@ -255,6 +255,38 @@ def pvalues_visor():
     return {'P334': '8', 'P335': '0', 'P8356': '1', 'P351': '2'}
 
 
+# Teclas que uma crianca aperta sem querer (11/12/2026, depois do caso do Mute em B33). Ficam ligados so os
+# numeros, * e #, o gancho, o viva-voz, o volume da ligacao, as setas (paginas das teclas de amigos) e as teclas
+# de linha. Referencia: bancada/referencia-pvalues/grp260x_config_1.0.7.74.txt; bancada B34. Cada entrada:
+# P-value: (valor travado, valor de fabrica).
+#   P22441 Enable Mute Key In Call: 1 = nao (existe desde o firmware 1.0.3.42)
+#   P1312  HEADSET Key Mode: 2 = tecla desligada (senao o audio vai para um fone que nao existe)
+#   P22600 Voicemail Key Mode: 1 = tecla Mensagem desligada
+#   P1341  Enable Transfer: 1 = nao          P1311  Enable Conference: 1 = nao
+#   P91    Enable Call Waiting: 1 = nao (sem softkeys a crianca nao atende a segunda ligacao; quem liga ouve ocupado)
+#   P8352  Speaker Ring Volume, 0 a 8: 4     P8392  Lock Speaker Volume: 1 = so o toque (a tecla de volume nao
+#          zera o toque; o volume durante a ligacao continua livre)
+#   P2939 + P8348  softkeys em repouso: lista propria, vazia (saem Menu, Historico, Contatos, Redial, DND)
+#   P2923 + P2925..P2935  softkeys na ligacao: so encerrar, atender, apagar digito e discar; sem Hold, nova
+#          chamada, troca, transferencia, conferencia e gravacao. "Resume" fica no estado em espera por seguranca.
+TRAVAS_TECLAS_GRP = {
+    'P22441': ('1', '0'), 'P1312': ('2', '0'), 'P22600': ('1', '0'), 'P1341': ('1', '0'), 'P1311': ('1', '0'),
+    'P91': ('1', '0'), 'P8352': ('4', '4'), 'P8392': ('1', '0'),
+    'P2939': ('1', '0'), 'P8348': ('', 'Custom-Menu,Custom-History,Custom-Contacts,Custom-Redial,Custom-DND'),
+    'P2923': ('1', '0'),
+    'P2925': ('EndCall,Backspace,Dial', 'EndCall,Backspace,Dial,Custom-Contacts,Custom-History'),
+    'P2926': ('Answer', 'Answer,Reject,Forward,Custom-Silence'),
+    'P2927': ('EndCall', 'EndCall,ConfCall'),
+    'P2928': ('EndCall', 'EndCall,ConfCall,NewCall,Swap,Transfer,Record,Custom-Hold,Custom-NoiseShield,DialDTMF'),
+    'P2929': ('EndCall,Resume', 'EndCall,Resume,NewCall,ConfCall,Swap,Transfer'),
+    'P2930': ('EndCall', 'EndCall,Redial'),
+    'P2931': ('Cancel', 'Cancel,Backspace,Transfer,Custom-Contacts,Custom-History'),
+    'P2932': ('Cancel', 'Cancel,Dial,Backspace,Custom-Contacts,Custom-History'),
+    'P2933': ('EndCall', 'EndCall,ConfRoom,Custom-Hold,Add,Custom-NoiseShield'),
+    'P2935': ('EndCall,Backspace,Dial', 'EndCall,Backspace,Dial,Custom-Contacts,Custom-History'),
+}
+
+
 def pvalues_travas(senha_admin, modelo='grp'):
     """Travas para telefone de crianca. Referencia oficial: bancada/referencia-pvalues/
     grp260x_config_1.0.7.74.txt (secao Security Settings) e ht80x_v2_config_1.0.15.3.txt.
@@ -267,12 +299,18 @@ def pvalues_travas(senha_admin, modelo='grp'):
       P1650  Web Access Mode: 0 = so HTTPS (a web so existe na rede da casa, com a senha admin)
       P8469  Enable User Web Access: 0 = desligado
       P276   Enable SSH: 1 = nao (no template 0 = sim, 1 = nao)
+      P1565  Mute Key Functions While Idle: 2 = nada (de fabrica, 0, a tecla Mute em repouso liga o
+             "Nao perturbe"; 25/11/2026: crianca apertou e o aparelho passou a recusar tudo com 480)
+      P8446  Enable DND Feature: 0 = recurso "Nao perturbe" desligado (horario e bloqueio sao do portal)
+      e as teclas de TRAVAS_TECLAS_GRP (Mute na ligacao, Headset, Mensagem, softkeys, toque fixo, sem espera)
     HT80x V2 (sem teclado nem visor): P2, P1650 (0 = HTTPS) e P276 (1 = sem SSH)."""
     if not senha_admin or len(senha_admin) < 8:
         raise ValueError('senha admin deve ter pelo menos 8 caracteres')
     pv = {'P2': senha_admin, 'P1650': '0', 'P276': '1'}
     if modelo != 'ht':
-        pv.update({'P196': senha_usuario_aparelho(senha_admin), 'P1357': '3', 'P22373': '1', 'P8469': '0'})
+        pv.update({'P196': senha_usuario_aparelho(senha_admin), 'P1357': '3', 'P22373': '1', 'P8469': '0',
+                   'P1565': '2', 'P8446': '0'})
+        pv.update({p: travado for p, (travado, _) in TRAVAS_TECLAS_GRP.items()})
     return pv
 
 
@@ -314,8 +352,10 @@ def pvalues_fabrica(modelo='grp'):
         pv['P6767'] = '2'
     else:
         pv.update({'P212': '2', 'P238': '0', 'P145': '1', 'P196': '123', 'P1357': '0', 'P22373': '0', 'P8469': '0',
+                   'P1565': '0', 'P8446': '1',   # tecla Mute volta a ligar o DND; recurso DND ligado
                    'P64': 'auto', 'P143': '1',
                    'P334': '8', 'P335': '1', 'P8356': '1', 'P351': '0'})   # luz do visor de fabrica
+        pv.update({p: fabrica for p, (_, fabrica) in TRAVAS_TECLAS_GRP.items()})   # teclas, softkeys e toque
         pv.update(pvalues_teclas([], 'grp'))
     return pv
 
